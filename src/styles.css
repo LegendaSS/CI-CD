@@ -216,6 +216,8 @@ h2 { margin: 0; font-size: 21px; letter-spacing: -.025em; }
   font-weight: 700;
 }
 .tasks { margin-top: 20px; }
+.task-message, .task-error { color: #96978d; font-size: 13px; }
+.task-error { color: #a64b3c; }
 .task {
   display: grid;
   grid-template-columns: 28px minmax(0, 1fr) auto;

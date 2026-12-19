@@ -1,13 +1,7 @@
 import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
+import { createTask, getTasks, updateTask } from './api.js'
 import './styles.css'
-
-const initialTasks = [
-  { id: 1, title: 'Завершити онбординг', category: 'Product', done: true },
-  { id: 2, title: 'Переглянути макети головної', category: 'Design', done: false },
-  { id: 3, title: 'Підготувати план спринту', category: 'Planning', done: false },
-  { id: 4, title: 'Записати щоденний прогрес', category: 'Personal', done: false },
-]
 
 function Icon({ name, size = 20 }) {
   const paths = {
@@ -27,25 +21,62 @@ function Icon({ name, size = 20 }) {
 }
 
 export function App() {
-  const [tasks, setTasks] = useState(initialTasks)
+  const [tasks, setTasks] = useState([])
   const [newTask, setNewTask] = useState('')
   const [time, setTime] = useState(new Date())
+  const [isLoading, setIsLoading] = useState(true)
+  const [error, setError] = useState('')
 
   useEffect(() => {
     const timer = setInterval(() => setTime(new Date()), 1000)
     return () => clearInterval(timer)
   }, [])
 
-  const toggleTask = (id) => {
-    setTasks((current) => current.map((task) => task.id === id ? { ...task, done: !task.done } : task))
+  useEffect(() => {
+    let active = true
+
+    getTasks()
+      .then((loadedTasks) => {
+        if (active) setTasks(loadedTasks)
+      })
+      .catch((requestError) => {
+        if (active) setError(`Не вдалося завантажити завдання: ${requestError.message}`)
+      })
+      .finally(() => {
+        if (active) setIsLoading(false)
+      })
+
+    return () => {
+      active = false
+    }
+  }, [])
+
+  const toggleTask = async (id) => {
+    const task = tasks.find((item) => item.id === id)
+    if (!task) return
+
+    try {
+      const updatedTask = await updateTask(id, !task.done)
+      setTasks((current) => current.map((item) => item.id === id ? updatedTask : item))
+      setError('')
+    } catch (requestError) {
+      setError(`Не вдалося оновити завдання: ${requestError.message}`)
+    }
   }
 
-  const submitTask = (event) => {
+  const submitTask = async (event) => {
     event.preventDefault()
     const title = newTask.trim()
     if (!title) return
-    setTasks((current) => [...current, { id: Date.now(), title, category: 'Personal', done: false }])
-    setNewTask('')
+
+    try {
+      const task = await createTask(title)
+      setTasks((current) => [...current, task])
+      setNewTask('')
+      setError('')
+    } catch (requestError) {
+      setError(`Не вдалося додати завдання: ${requestError.message}`)
+    }
   }
 
   const completed = tasks.filter((task) => task.done).length
@@ -114,6 +145,7 @@ export function App() {
             </div>
 
             <div className="tasks">
+              {isLoading && <p className="task-message">Завантаження завдань...</p>}
               {tasks.map((task) => (
                 <div className={`task ${task.done ? 'done' : ''}`} key={task.id}>
                   <button
@@ -127,6 +159,9 @@ export function App() {
                   <span className="category">{task.category}</span>
                 </div>
               ))}
+              {!isLoading && tasks.length === 0 && !error && (
+                <p className="task-message">Поки що завдань немає.</p>
+              )}
             </div>
 
             <form className="add-task" onSubmit={submitTask}>
@@ -136,8 +171,10 @@ export function App() {
                 onChange={(event) => setNewTask(event.target.value)}
                 placeholder="Додати завдання..."
                 aria-label="Нове завдання"
+                disabled={isLoading}
               />
             </form>
+            {error && <p className="task-error" role="alert">{error}</p>}
           </article>
 
           <article className="card quote-card">

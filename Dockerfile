@@ -1,21 +1,13 @@
-FROM node:22-alpine AS builder
+FROM node:22-alpine
 
 WORKDIR /app
+RUN chown node:node /app
 
-COPY package.json package-lock.json ./
+COPY --chown=node:node package.json package-lock.json ./
+USER node
+RUN --mount=type=cache,target=/home/node/.npm,uid=1000 npm ci
 
-RUN npm ci --no-cache
+COPY --chown=node:node . .
 
-
-FROM node:22-alpine AS runner
-
-WORKDIR /app
-
-RUN addgroup -S react && adduser -S reactUser -G react
-
-COPY --from=builder --chown=reactUser:react /app/node_modules ./node_modules
-COPY --chown=reactUser:react . .
-
-USER reactUser
-
-CMD ["npm", "run", "dev"]
+EXPOSE 5173
+CMD ["npm", "run", "dev", "--", "--host", "0.0.0.0"] 
