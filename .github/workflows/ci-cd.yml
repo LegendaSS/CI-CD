@@ -5,7 +5,6 @@ on:
     branches: [ main ]
   pull_request:
     branches: [ main ]
-    
   workflow_dispatch:
 
 jobs:
@@ -32,28 +31,33 @@ jobs:
 
   postgres:
     runs-on: ubuntu-24.04
+    env:
+      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
 
       - name: Start services and wait for Postgres healthcheck
-        env:
-          POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
-          POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-          POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
         run: docker compose up --build -d --wait
 
       - name: Verify Postgres connection
-        run: docker compose exec -T db pg_isready -U "${{ secrets.POSTGRES_USER }}" -d "${{ secrets.POSTGRES_DB }}"
+        run: docker compose exec -T db pg_isready -U "$POSTGRES_USER" -d "$POSTGRES_DB"
 
       - name: Tear down containers
         if: always()
         run: docker compose down -v
-  
 
   deploy:
+    needs: [ build-front-end, postgres ]
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
-
+    env:
+      POSTGRES_DB: ${{ secrets.POSTGRES_DB }}
+      POSTGRES_USER: ${{ secrets.POSTGRES_USER }}
+      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
+      APP_PORT: '8080'
     steps:
-      - name: deploying
-        run: echo "deploy"
+      - name: Deploying
+        run: echo "Deploying app on port $APP_PORT"
